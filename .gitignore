@@ -1,0 +1,29 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Java / Gradle
+.gradle/
+build/
+out/
+
+# Node
+node_modules/
+.next/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.fvm/flutter_sdk
+
+# React Native / Expo
+.expo/
+ios/Pods/

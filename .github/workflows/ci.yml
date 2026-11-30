@@ -1,0 +1,13 @@
+# Replace the job below with the stack's build and test steps when the repo gets its first code.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure README and license exist
+        run: test -f README.md && test -f LICENSE
