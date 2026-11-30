@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Config } from "./config.js";
-import { HOP_HEADER, relay } from "./relay.js";
+import { HOP_HEADER, originForm, relay } from "./relay.js";
 import { verify } from "./signature.js";
 import { RequestStore } from "./store.js";
 import type { CapturedRequest } from "./types.js";
@@ -102,7 +102,7 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
       id: `req_${randomBytes(6).toString("hex")}`,
       receivedAt: receivedAt.toISOString(),
       method: req.method ?? "GET",
-      path: req.url ?? "/",
+      path: originForm(req.url ?? "/"),
       headers,
       body,
       verification: verify(new Map(headers), body, config.secret, Math.floor(receivedAt.getTime() / 1000)),
@@ -270,7 +270,7 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const path = (req.url ?? "/").split("?")[0] ?? "/";
+    const path = originForm(req.url ?? "/").split("?")[0] ?? "/";
     if (path === "/_gancho" || path.startsWith("/_gancho/")) {
       req.resume();
       await inspector(req, res, path);

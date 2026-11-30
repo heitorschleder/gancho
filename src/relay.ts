@@ -32,10 +32,32 @@ export interface RelayResult {
   response?: RelayResponse;
 }
 
-/** `http://app/api` + `/hooks?a=1` → `http://app/api/hooks?a=1`. */
+/**
+ * `http://app/api` + `/hooks?a=1` → `http://app/api/hooks?a=1`.
+ * The path only ever sets pathname and query, so `//other-host/x` stays on the target's host.
+ */
 export function joinTarget(target: URL, path: string): URL {
   const base = target.pathname.replace(/\/+$/, "");
-  return new URL(`${base}${path.startsWith("/") ? path : `/${path}`}`, target.origin);
+  const q = path.indexOf("?");
+  const pathname = q === -1 ? path : path.slice(0, q);
+  const url = new URL(target.origin);
+  url.pathname = `${base}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
+  url.search = q === -1 ? "" : path.slice(q);
+  return url;
+}
+
+/**
+ * Turns an absolute-form request target (`http://other/x?a=1`, as proxies send) into `/x?a=1`.
+ * Origin-form paths, `//double` slashes included, are returned unchanged.
+ */
+export function originForm(requestTarget: string): string {
+  if (requestTarget.startsWith("/")) return requestTarget;
+  try {
+    const url = new URL(requestTarget);
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return `/${requestTarget}`;
+  }
 }
 
 function describe(error: unknown, timeoutMs: number): string {

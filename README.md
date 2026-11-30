@@ -53,7 +53,7 @@ gancho listening on http://127.0.0.1:9000
 | --- | --- | --- | --- |
 | `--port` | `GANCHO_PORT` | `9000` | Port to listen on |
 | `--host` | `GANCHO_HOST` | `127.0.0.1` | Address to bind. The inspector has no login, so keep it on loopback |
-| `--target` | `GANCHO_TARGET` | none | Relay to this URL; the request path is appended (`http://app/api` + `/hooks` → `http://app/api/hooks`) |
+| `--target` | `GANCHO_TARGET` | none | Relay to this URL; the request path is appended (`http://app/api` + `/hooks` → `http://app/api/hooks`). Only the target picks the host: a path like `//other/x` is sent to the target as `//other/x` |
 | `--mode` | `GANCHO_MODE` | `proxy` | `proxy`: the sender waits and gets the target's answer. `ack`: the sender gets `--respond` at once |
 | `--respond` | `GANCHO_RESPOND` | `200` | Status sent back without a target, or in `ack` mode. `503` makes a sender retry |
 | `--secret` | `GANCHO_SECRET` | none | Standard Webhooks secret (`whsec_…`) to check signatures with. Never shown in the inspector |

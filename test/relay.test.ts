@@ -1,6 +1,7 @@
+import { request as httpRequest } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { joinTarget } from "../src/relay.js";
+import { joinTarget, originForm } from "../src/relay.js";
 import { startGancho, startTarget } from "./helpers.js";
 
 const signed = {
@@ -17,6 +18,73 @@ describe("joinTarget", () => {
     );
     expect(joinTarget(new URL("http://localhost:3000/api/"), "/hooks").href).toBe("http://localhost:3000/api/hooks");
     expect(joinTarget(new URL("http://localhost:3000"), "/").href).toBe("http://localhost:3000/");
+  });
+
+  it("never lets a path that starts with // choose another host", () => {
+    const target = new URL("http://localhost:3000");
+    expect(joinTarget(target, "//evil.example/x?a=1").href).toBe("http://localhost:3000//evil.example/x?a=1");
+    expect(joinTarget(target, "//hooks").host).toBe("localhost:3000");
+    expect(joinTarget(new URL("http://localhost:3000/api"), "//hooks").href).toBe("http://localhost:3000/api//hooks");
+  });
+
+  it("keeps the target's own query out and the captured query in", () => {
+    expect(joinTarget(new URL("http://localhost:3000/api?k=v"), "/hooks").href).toBe("http://localhost:3000/api/hooks");
+  });
+});
+
+describe("originForm", () => {
+  it("leaves an origin-form path as it is, double slashes included", () => {
+    expect(originForm("/hooks?a=1")).toBe("/hooks?a=1");
+    expect(originForm("//evil.example/x")).toBe("//evil.example/x");
+  });
+
+  it("turns an absolute-form request target into its path and query", () => {
+    expect(originForm("http://other/x?a=1")).toBe("/x?a=1");
+    expect(originForm("http://other")).toBe("/");
+  });
+});
+
+/** Sends a request with a raw request-target, which fetch would normalise. */
+function rawPost(base: string, requestTarget: string, headers: Record<string, string> = {}) {
+  const { hostname, port } = new URL(base);
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const req = httpRequest({ host: hostname, port, method: "POST", path: requestTarget, headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }));
+    });
+    req.on("error", reject);
+    req.end("{}");
+  });
+}
+
+describe("relay target", () => {
+  it("sends a //host path to the target, not to that host", async () => {
+    const target = await startTarget();
+    const other = await startTarget();
+    const otherHost = new URL(other.url).host;
+    const { url, store } = await startGancho({ target: new URL(target.url) });
+
+    const res = await rawPost(url, `//${otherHost}/steal`, { authorization: "Bearer secret-token" });
+
+    expect(res.status).toBe(204);
+    expect(other.received).toHaveLength(0);
+    expect(target.received.map((r) => r.url)).toEqual([`//${otherHost}/steal`]);
+
+    await fetch(`${url}/_gancho/api/requests/${store.list()[0]?.id}/replay`, { method: "POST" });
+    expect(other.received).toHaveLength(0);
+    expect(target.received).toHaveLength(2);
+  });
+
+  it("relays an absolute-form request by its path, and records that path", async () => {
+    const target = await startTarget();
+    const { url, store } = await startGancho({ target: new URL(target.url) });
+
+    const res = await rawPost(url, "http://other.example/x?a=1");
+
+    expect(res.status).toBe(204);
+    expect(target.received.map((r) => r.url)).toEqual(["/x?a=1"]);
+    expect(store.list()[0]?.path).toBe("/x?a=1");
   });
 });
 
