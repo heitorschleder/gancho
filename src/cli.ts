@@ -15,6 +15,8 @@ Usage: gancho [options]          (each option also reads the environment variabl
   --secret <whsec>   GANCHO_SECRET      Standard Webhooks secret to check signatures with
   --capacity <n>     GANCHO_CAPACITY    requests kept in memory (500)
   --timeout <ms>     GANCHO_TIMEOUT_MS  deadline for one relay (10000)
+  --allow-host <h>   GANCHO_ALLOW_HOSTS more hostnames the inspector answers under, comma-separated
+                                        (it always answers under localhost, 127.0.0.1, [::1], --host)
 
 The inspector is at http://<host>:<port>/_gancho/
 `;

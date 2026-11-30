@@ -83,6 +83,10 @@ uma retentativa atrasada de verdade.
   gancho reiniciou), recarrega tudo.
 - **CSRF.** Sem login, uma página maliciosa aberta no navegador poderia mandar `POST` para
   `localhost:9000/_gancho/api/...`. Mudanças com `Origin` de outro host recebem `403`.
+- **DNS rebinding.** Uma página em `evil.example` pode trocar o próprio DNS para 127.0.0.1 e passar a ler o
+  inspetor como se fosse a mesma origem; aí o teste de `Origin` não ajuda, porque `Origin` e `Host` dizem
+  `evil.example`. Por isso `/_gancho/*` só responde quando o `Host` é `localhost`, `127.0.0.1`, `[::1]`,
+  o `--host` ou um nome do `--allow-host`. Os caminhos de captura aceitam qualquer nome.
 - **Celular.** Abaixo de 900 px aparece uma coluna por vez; o `#req_…` na URL decide qual.
 
 ## Perguntas prováveis

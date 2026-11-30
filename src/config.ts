@@ -13,6 +13,8 @@ export interface Config {
   capacity: number;
   /** Deadline for one relay to the target, whole exchange. */
   timeoutMs: number;
+  /** Extra hostnames the inspector answers under, besides loopback names and --host. */
+  allowedHosts: string[];
 }
 
 export class ConfigError extends Error {}
@@ -26,6 +28,7 @@ const FLAGS = {
   "--secret": "GANCHO_SECRET",
   "--capacity": "GANCHO_CAPACITY",
   "--timeout": "GANCHO_TIMEOUT_MS",
+  "--allow-host": "GANCHO_ALLOW_HOSTS",
 } as const;
 
 type Flag = keyof typeof FLAGS;
@@ -90,5 +93,9 @@ export function parseConfig(argv: readonly string[], env: Readonly<Record<string
     secret: given.get("--secret"),
     capacity: capacity === undefined ? 500 : integer("--capacity", capacity, 1, 100_000),
     timeoutMs: timeout === undefined ? 10_000 : integer("--timeout", timeout, 1, 300_000),
+    allowedHosts: (given.get("--allow-host") ?? "")
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name !== ""),
   };
 }

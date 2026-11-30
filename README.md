@@ -59,6 +59,7 @@ gancho listening on http://127.0.0.1:9000
 | `--secret` | `GANCHO_SECRET` | none | Standard Webhooks secret (`whsec_…`) to check signatures with. Never shown in the inspector |
 | `--capacity` | `GANCHO_CAPACITY` | `500` | Requests kept in memory; the oldest go first |
 | `--timeout` | `GANCHO_TIMEOUT_MS` | `10000` | Deadline for one relay, in ms |
+| `--allow-host` | `GANCHO_ALLOW_HOSTS` | none | More hostnames the inspector answers under, comma-separated. It always answers under `localhost`, `127.0.0.1`, `[::1]` and `--host` |
 
 In Docker, `host.docker.internal` reaches your machine: `GANCHO_TARGET=http://host.docker.internal:3000 docker compose up`.
 
@@ -111,7 +112,9 @@ There are no runtime dependencies ([ADR 0001](docs/adr/0001-zero-dependency-node
 puts captured data on the page as text only, under a strict content security policy
 ([ADR 0003](docs/adr/0003-inspector-ui-with-trama-tokens.md)).
 
-Limits: requests live in memory and are gone on restart. There is no login. Bodies over 1 MiB get `413`.
+Limits: requests live in memory and are gone on restart. There is no login: the inspector answers only
+under local hostnames (a page that rebinds its own name to 127.0.0.1 gets `403`), and refuses changes from
+other sites' pages. Webhooks are captured under any hostname. Bodies over 1 MiB get `413`.
 Only `v1` (HMAC) signatures are checked.
 
 ## Tests

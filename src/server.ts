@@ -181,6 +181,21 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
     });
   }
 
+  // A page on evil.example can rebind its name to 127.0.0.1 and then read the inspector as same-origin.
+  // Its requests still carry "Host: evil.example", so the inspector answers only under local names.
+  const inspectorHosts = new Set(["localhost", "127.0.0.1", "[::1]", ...config.allowedHosts]);
+  if (!["0.0.0.0", "::"].includes(config.host)) {
+    inspectorHosts.add(config.host.includes(":") ? `[${config.host}]` : config.host.toLowerCase());
+  }
+
+  function localHost(req: IncomingMessage): boolean {
+    try {
+      return inspectorHosts.has(new URL(`http://${req.headers.host ?? ""}`).hostname);
+    } catch {
+      return false;
+    }
+  }
+
   /** A browser page from another site may not change anything here (no auth, so no CSRF either). */
   function crossSite(req: IncomingMessage): boolean {
     const origin = req.headers.origin;
@@ -194,6 +209,11 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
 
   async function inspector(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
     const method = req.method ?? "GET";
+    if (!localHost(req)) {
+      problem(res, 403, "Host not allowed",
+        "The inspector answers only under localhost, 127.0.0.1, [::1], --host or --allow-host names");
+      return;
+    }
     if (path === "/_gancho") {
       res.writeHead(308, { location: "/_gancho/" }).end();
       return;

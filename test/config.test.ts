@@ -12,6 +12,7 @@ describe("parseConfig", () => {
       secret: undefined,
       capacity: 500,
       timeoutMs: 10_000,
+      allowedHosts: [],
     });
   });
 

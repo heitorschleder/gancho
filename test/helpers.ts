@@ -28,6 +28,7 @@ export function baseConfig(overrides: Partial<Config> = {}): Config {
     secret: undefined,
     capacity: 500,
     timeoutMs: 10_000,
+    allowedHosts: [],
     ...overrides,
   };
 }

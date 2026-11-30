@@ -28,4 +28,8 @@ an inspector must show; `fetch` covers the relay with a timeout signal and manua
 - Memory is bounded by `capacity × 1 MiB` in the worst case (500 MiB at the defaults). Bodies that
   large are not webhook traffic; lower `--capacity` if you test big uploads.
 - No auth: the server binds `127.0.0.1` unless told otherwise, and the inspector API refuses changes
-  from other sites' pages (an `Origin` header for another host gets `403`).
+  from other sites' pages (an `Origin` header for another host gets `403`). Binding loopback is not
+  enough on its own: a page can rebind its hostname to 127.0.0.1 and read the inspector as same-origin.
+  So `/_gancho/*` answers only when the `Host` header names `localhost`, `127.0.0.1`, `[::1]`, `--host`
+  or an `--allow-host` name; capture paths answer under any name, because senders use whatever name
+  reaches the machine (`host.docker.internal`).
