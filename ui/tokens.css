@@ -1,0 +1,61 @@
+/*
+ * Copied unchanged from Trama 0.1.0 (heitorschleder/trama, src/styles/tokens.css): the design tokens
+ * shared by the portfolio's web apps. Trama ships React components; gancho's inspector is plain DOM, so it
+ * takes only the tokens (ADR 0003). Keep in sync by copying the file again.
+ */
+:root {
+  /* Neutrals */
+  --color-bg: #f6f7f7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f2f2;
+  --color-border: #d9dddd;
+  --color-border-strong: #858e8e;
+  --color-text: #1b2121;
+  --color-text-muted: #556060;
+  --color-text-inverse: #ffffff;
+
+  /* Accent: links, primary actions, focus */
+  --color-accent: #0d5c58;
+  --color-accent-hover: #0a4a47;
+  --color-accent-subtle: #e3efee;
+  --color-focus: #1a7f79;
+
+  /* Status: background / foreground pairs */
+  --color-success-bg: #e4f2e7;
+  --color-success-fg: #1d5e2c;
+  --color-warning-bg: #fbf0d9;
+  --color-warning-fg: #7a4b00;
+  --color-danger-bg: #fbe5e3;
+  --color-danger-fg: #8f1f17;
+  --color-info-bg: #e5edf7;
+  --color-info-fg: #1f4a7a;
+  --color-neutral-bg: #eceeee;
+  --color-neutral-fg: #3e4747;
+
+  /* Type */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --leading: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Space (4 px scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Shape */
+  --radius: 4px;
+  --border: 1px solid var(--color-border);
+  --control-height: 32px;
+}

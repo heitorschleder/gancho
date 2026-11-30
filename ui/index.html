@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gancho</title>
+    <link rel="stylesheet" href="/_gancho/tokens.css" />
+    <link rel="stylesheet" href="/_gancho/styles.css" />
+    <script type="module" src="/_gancho/app.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <h1 class="bar-name">gancho</h1>
+      <dl class="bar-state" id="state" aria-live="polite"></dl>
+      <button type="button" class="button" id="clear">Clear</button>
+    </header>
+    <div id="alert"></div>
+    <main class="layout" id="layout">
+      <section class="list" id="list" aria-label="Requests list"></section>
+      <section class="detail" id="detail" aria-label="Request detail"></section>
+    </main>
+  </body>
+</html>
