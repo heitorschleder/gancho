@@ -1,16 +1,29 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Config } from "./config.js";
 import { HOP_HEADER, relay } from "./relay.js";
 import { verify } from "./signature.js";
 import { RequestStore } from "./store.js";
 import type { CapturedRequest } from "./types.js";
+import { detail, summary } from "./views.js";
 
 export const MAX_BODY_BYTES = 1024 * 1024;
 
 export interface GanchoOptions {
   now?: () => Date;
+  /** Directory holding the built inspector (index.html, app.js, CSS). */
+  uiDir?: string;
 }
+
+const UI_FILES: Record<string, string> = {
+  "index.html": "text/html; charset=utf-8",
+  "app.js": "text/javascript; charset=utf-8",
+  "styles.css": "text/css; charset=utf-8",
+  "tokens.css": "text/css; charset=utf-8",
+};
+
+const PING_MS = 15_000;
 
 export interface Gancho {
   server: Server;
@@ -62,6 +75,7 @@ function problem(res: ServerResponse, status: number, title: string, detail: str
 export function createGancho(config: Config, options: GanchoOptions = {}): Gancho {
   const now = options.now ?? (() => new Date());
   const store = new RequestStore(config.capacity);
+  const uiDir = options.uiDir ?? new URL("../ui/", import.meta.url).pathname;
 
   async function capture(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let body: Buffer;
@@ -128,17 +142,111 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
     sendJson(res, 200, attempt);
   }
 
+  async function serveFile(res: ServerResponse, name: string): Promise<void> {
+    const type = UI_FILES[name];
+    if (type === undefined) {
+      problem(res, 404, "Not found", `/_gancho/${name} is not a gancho page or API route`);
+      return;
+    }
+    const content = await readFile(`${uiDir}/${name}`);
+    res.writeHead(200, {
+      "content-type": type,
+      "content-length": content.length,
+      "content-security-policy": "default-src 'self'",
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+    });
+    res.end(content);
+  }
+
+  function events(res: ServerResponse): void {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+    res.write(": connected\n\n");
+    const unsubscribe = store.subscribe((event) => {
+      const data = event.type === "cleared" ? {} : { id: event.id };
+      res.write(`event: ${event.type}\ndata: ${JSON.stringify(data)}\n\n`);
+    });
+    const ping = setInterval(() => res.write(": ping\n\n"), PING_MS);
+    // The request's own "close" fires once its (empty) body is read; the response's fires on disconnect.
+    res.on("close", () => {
+      clearInterval(ping);
+      unsubscribe();
+    });
+  }
+
+  /** A browser page from another site may not change anything here (no auth, so no CSRF either). */
+  function crossSite(req: IncomingMessage): boolean {
+    const origin = req.headers.origin;
+    if (origin === undefined) return false;
+    try {
+      return new URL(origin).host !== req.headers.host;
+    } catch {
+      return true;
+    }
+  }
+
+  async function inspector(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+    const method = req.method ?? "GET";
+    if (path === "/_gancho") {
+      res.writeHead(308, { location: "/_gancho/" }).end();
+      return;
+    }
+    if (method !== "GET" && method !== "HEAD" && crossSite(req)) {
+      problem(res, 403, "Cross-site request", "The inspector API only takes changes from its own page");
+      return;
+    }
+    const api = path.slice("/_gancho/api".length);
+    if (!path.startsWith("/_gancho/api/")) {
+      if (method !== "GET" && method !== "HEAD") {
+        problem(res, 405, "Method not allowed", "The inspector page is read-only");
+        return;
+      }
+      await serveFile(res, path === "/_gancho/" ? "index.html" : path.slice("/_gancho/".length));
+      return;
+    }
+    if (api === "/config" && method === "GET") {
+      sendJson(res, 200, {
+        target: config.target?.href ?? null,
+        mode: config.mode,
+        respondStatus: config.respondStatus,
+        secretConfigured: config.secret !== undefined,
+        capacity: config.capacity,
+      });
+      return;
+    }
+    if (api === "/events" && method === "GET") {
+      events(res);
+      return;
+    }
+    if (api === "/requests" && method === "GET") {
+      sendJson(res, 200, store.list().map(summary));
+      return;
+    }
+    if (api === "/requests" && method === "DELETE") {
+      store.clear();
+      res.writeHead(204).end();
+      return;
+    }
+    const one = /^\/requests\/([^/]+)(\/replay)?$/.exec(api);
+    const id = one?.[1] === undefined ? undefined : decodeURIComponent(one[1]);
+    if (id !== undefined && one?.[2] === "/replay" && method === "POST") {
+      await replay(id, res);
+      return;
+    }
+    if (id !== undefined && one?.[2] === undefined && method === "GET") {
+      const request = store.get(id);
+      if (request === undefined) problem(res, 404, "Unknown request", `${id} is not among the last ${config.capacity} requests`);
+      else sendJson(res, 200, detail(request));
+      return;
+    }
+    problem(res, 404, "Not found", `${method} ${path} is not a gancho API route`);
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = (req.url ?? "/").split("?")[0] ?? "/";
     if (path === "/_gancho" || path.startsWith("/_gancho/")) {
-      const replayMatch = /^\/_gancho\/api\/requests\/([^/]+)\/replay$/.exec(path);
-      if (replayMatch?.[1] !== undefined && req.method === "POST") {
-        req.resume();
-        await replay(decodeURIComponent(replayMatch[1]), res);
-        return;
-      }
       req.resume();
-      problem(res, 404, "Not found", `${path} is not a gancho page or API route`);
+      await inspector(req, res, path);
       return;
     }
     if (req.headers[HOP_HEADER] !== undefined) {
