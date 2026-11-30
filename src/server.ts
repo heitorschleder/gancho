@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Config } from "./config.js";
+import { HOP_HEADER, relay } from "./relay.js";
 import { verify } from "./signature.js";
 import { RequestStore } from "./store.js";
 import type { CapturedRequest } from "./types.js";
@@ -87,11 +88,69 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
       relays: [],
     };
     store.add(request);
-    sendJson(res, config.respondStatus, { received: request.id });
+
+    const target = config.target;
+    if (target === undefined) {
+      sendJson(res, config.respondStatus, { received: request.id });
+      return;
+    }
+    if (config.mode === "ack") {
+      sendJson(res, config.respondStatus, { received: request.id });
+      void relay(request, target, config.timeoutMs, "live", now).then(({ attempt }) =>
+        store.addRelay(request.id, attempt),
+      );
+      return;
+    }
+    const { attempt, response } = await relay(request, target, config.timeoutMs, "live", now);
+    store.addRelay(request.id, attempt);
+    if (response === undefined) {
+      const timedOut = attempt.error?.startsWith("timed out") ?? false;
+      problem(res, timedOut ? 504 : 502, timedOut ? "Target timed out" : "Target unreachable",
+        `${target.href}: ${attempt.error ?? "no response"}`);
+      return;
+    }
+    res.writeHead(response.status, [...response.headers.flat(), "content-length", String(response.body.length)]);
+    res.end(response.body);
+  }
+
+  async function replay(id: string, res: ServerResponse): Promise<void> {
+    const request = store.get(id);
+    if (request === undefined) {
+      problem(res, 404, "Unknown request", `${id} is not among the last ${config.capacity} requests`);
+      return;
+    }
+    if (config.target === undefined) {
+      problem(res, 409, "No target", "Start gancho with --target to replay requests");
+      return;
+    }
+    const { attempt } = await relay(request, config.target, config.timeoutMs, "replay", now);
+    store.addRelay(id, attempt);
+    sendJson(res, 200, attempt);
+  }
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const path = (req.url ?? "/").split("?")[0] ?? "/";
+    if (path === "/_gancho" || path.startsWith("/_gancho/")) {
+      const replayMatch = /^\/_gancho\/api\/requests\/([^/]+)\/replay$/.exec(path);
+      if (replayMatch?.[1] !== undefined && req.method === "POST") {
+        req.resume();
+        await replay(decodeURIComponent(replayMatch[1]), res);
+        return;
+      }
+      req.resume();
+      problem(res, 404, "Not found", `${path} is not a gancho page or API route`);
+      return;
+    }
+    if (req.headers[HOP_HEADER] !== undefined) {
+      req.resume();
+      problem(res, 508, "Loop detected", "This request was already relayed by gancho; check --target");
+      return;
+    }
+    await capture(req, res);
   }
 
   const server = createServer((req, res) => {
-    capture(req, res).catch((error: unknown) => {
+    route(req, res).catch((error: unknown) => {
       if (!res.headersSent) problem(res, 500, "gancho failed", String(error));
       else res.destroy();
     });
