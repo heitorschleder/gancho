@@ -113,7 +113,9 @@ test("on a phone, opens the detail and goes back to the list", async ({ page }) 
   await expect(page.getByRole("table", { name: "Requests" })).toBeVisible();
 });
 
+// Regenerates the README images: SCREENSHOTS=1 npm run e2e
 test("screenshots @screenshots", async ({ page }) => {
+  test.skip(process.env.SCREENSHOTS !== "1", "set SCREENSHOTS=1 to regenerate docs/screenshots");
   await sendSigned('{"type":"payment.authorized","data":{"id":"pay_7f3a","amountMinor":4590,"currency":"BRL"}}');
   await sendSigned(EVENT);
   await sendSigned(EVENT, true);
