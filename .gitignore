@@ -27,3 +27,8 @@ coverage/
 # React Native / Expo
 .expo/
 ios/Pods/
+
+# Tests
+playwright-report/
+test-results/
+.superpowers/

@@ -1,0 +1,14 @@
+# gancho on http://127.0.0.1:9000. Loopback only: the inspector has no login.
+# Set GANCHO_TARGET (e.g. http://host.docker.internal:3000) to relay, GANCHO_SECRET to check signatures.
+services:
+  gancho:
+    build: .
+    ports:
+      - "127.0.0.1:${GANCHO_PORT:-9000}:9000"
+    environment:
+      GANCHO_TARGET: ${GANCHO_TARGET:-}
+      GANCHO_SECRET: ${GANCHO_SECRET:-}
+      GANCHO_MODE: ${GANCHO_MODE:-proxy}
+      GANCHO_RESPOND: ${GANCHO_RESPOND:-200}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
