@@ -120,7 +120,7 @@ Only `v1` (HMAC) signatures are checked.
 ## Tests
 
 ```bash
-npm test                 # 58 tests: signature vectors, capture, relay, replay, API, events
+npm test                 # 67 tests: signature vectors, capture, relay, replay, API, events, Host check
 npm run build && npm run e2e   # the inspector in Chromium, including a hostile-body test
 SCREENSHOTS=1 npm run e2e      # also regenerates docs/screenshots
 npm run lint && npm run typecheck
