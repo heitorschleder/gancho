@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Config } from "./config.js";
 import { HOP_HEADER, relay } from "./relay.js";
@@ -24,6 +26,11 @@ const UI_FILES: Record<string, string> = {
 };
 
 const PING_MS = 15_000;
+
+/** The built inspector sits in `dist/ui`, next to `dist/src` where this module runs from. */
+export function defaultUiDir(moduleUrl: string): string {
+  return fileURLToPath(new URL("../ui", moduleUrl));
+}
 
 export interface Gancho {
   server: Server;
@@ -75,7 +82,7 @@ function problem(res: ServerResponse, status: number, title: string, detail: str
 export function createGancho(config: Config, options: GanchoOptions = {}): Gancho {
   const now = options.now ?? (() => new Date());
   const store = new RequestStore(config.capacity);
-  const uiDir = options.uiDir ?? new URL("../ui/", import.meta.url).pathname;
+  const uiDir = options.uiDir ?? defaultUiDir(import.meta.url);
 
   async function capture(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let body: Buffer;
@@ -148,7 +155,7 @@ export function createGancho(config: Config, options: GanchoOptions = {}): Ganch
       problem(res, 404, "Not found", `/_gancho/${name} is not a gancho page or API route`);
       return;
     }
-    const content = await readFile(`${uiDir}/${name}`);
+    const content = await readFile(join(uiDir, name));
     res.writeHead(200, {
       "content-type": type,
       "content-length": content.length,

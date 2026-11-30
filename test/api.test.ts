@@ -154,3 +154,12 @@ describe("inspector files", () => {
     expect(store.list()).toHaveLength(0);
   });
 });
+
+describe("defaultUiDir", () => {
+  it("decodes the module URL into a file path, spaces included", async () => {
+    const { defaultUiDir } = await import("../src/server.js");
+    expect(defaultUiDir("file:///tmp/Code%20Projects/gancho/dist/src/server.js")).toBe(
+      "/tmp/Code Projects/gancho/dist/ui",
+    );
+  });
+});
